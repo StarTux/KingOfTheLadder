@@ -603,7 +603,6 @@ public final class Game {
                 if (kotlPlugin().getSaveTag().isEvent()) {
                     kotlPlugin().getSaveTag().addScore(uuid, score / 20);
                     Money.get().give(uuid, score * 15, kotlPlugin(), "King of the Ladder", r -> { });
-                    kotlPlugin().computeHighscore();
                 }
                 Player player = Bukkit.getPlayer(uuid);
                 if (player == null) continue;
@@ -612,6 +611,7 @@ public final class Game {
                     max = score;
                 }
             }
+            if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().computeHighscore();
             if (winner != null) win(winner, max);
             setupState(GameState.END);
             if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().saveSaveTag();
