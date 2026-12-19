@@ -209,10 +209,14 @@ public final class Game {
         kotlPlugin().getLogger().info("[" + world.getName() + "] " + msg);
     }
 
+    private static boolean isSpectating(Player player) {
+        return player.getGameMode() == GameMode.SPECTATOR || player.getGameMode() == GameMode.CREATIVE;
+    }
+
     protected void onPlayerMove(PlayerMoveEvent event) {
         if (state != GameState.CLIMB) return;
         Player player = event.getPlayer();
-        if (player.getGameMode() == GameMode.SPECTATOR || player.getGameMode() == GameMode.CREATIVE) return;
+        if (isSpectating(player)) return;
         if (!isInsideGameArea(player.getLocation())) return;
         Location loc = player.getLocation();
         if (loc.getBlockY() > spawnHeight + 1 && playerCarriesItem(player)) {
@@ -468,7 +472,7 @@ public final class Game {
         }
         case CLIMB: {
             for (final Player player : world.getPlayers()) {
-                if (player.getGameMode() == GameMode.SPECTATOR || player.getGameMode() == GameMode.CREATIVE) continue;
+                if (isSpectating(player)) continue;
                 if (!isInsideGameArea(player.getLocation())) continue;
                 spawnPlayer(player);
                 player.showTitle(title(text("GO!", YELLOW2, ITALIC),
@@ -573,6 +577,7 @@ public final class Game {
     private void tickClimb() {
         List<Player> goalPlayers = new ArrayList<>();
         for (Player player : world.getPlayers()) {
+            if (isSpectating(player)) continue;
             if (isInsideGoalArea(player.getLocation())) {
                 goalPlayers.add(player);
             }
