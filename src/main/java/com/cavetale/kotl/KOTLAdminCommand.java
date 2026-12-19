@@ -195,6 +195,7 @@ public final class KOTLAdminCommand extends AbstractCommand<KOTLPlugin> {
         PlayerCache target = PlayerCache.require(args[0]);
         int value = CommandArgCompleter.requireInt(args[1], i -> true);
         plugin.getSaveTag().addScore(target.uuid, value);
+        plugin.saveSaveTag();
         if (plugin.getSaveTag().isEvent()) {
             plugin.computeHighscore();
         }

@@ -607,6 +607,7 @@ public final class Game {
             }
             if (winner != null) win(winner, max);
             setupState(GameState.END);
+            if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().saveSaveTag();
         }
     }
 
