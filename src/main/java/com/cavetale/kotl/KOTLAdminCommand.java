@@ -42,7 +42,7 @@ public final class KOTLAdminCommand extends AbstractCommand<KOTLPlugin> {
             .completers(CommandArgCompleter.BOOLEAN)
             .senderCaller(this::event);
         rootNode.addChild("pause").arguments("true|false")
-            .description("Set event state")
+            .description("Set pause state")
             .completers(CommandArgCompleter.BOOLEAN)
             .senderCaller(this::pause);
         rootNode.addChild("timeleft").arguments("<seconds>")
@@ -144,15 +144,11 @@ public final class KOTLAdminCommand extends AbstractCommand<KOTLPlugin> {
     private boolean event(CommandSender sender, String[] args) {
         if (args.length > 1) return false;
         if (args.length == 1) {
-            try {
-                Boolean value = Boolean.parseBoolean(args[0]);
-                plugin.getSaveTag().setEvent(value);
-                plugin.saveSaveTag();
-                if (value) {
-                    plugin.computeHighscore();
-                }
-            } catch (IllegalArgumentException iae) {
-                throw new CommandWarn("Not a boolean: " + args[0]);
+            final boolean value = CommandArgCompleter.requireBoolean(args[0]);
+            plugin.getSaveTag().setEvent(value);
+            plugin.saveSaveTag();
+            if (value) {
+                plugin.computeHighscore();
             }
         }
         sender.sendMessage(plugin.getSaveTag().isEvent()
@@ -164,15 +160,11 @@ public final class KOTLAdminCommand extends AbstractCommand<KOTLPlugin> {
     private boolean pause(CommandSender sender, String[] args) {
         if (args.length > 1) return false;
         if (args.length == 1) {
-            try {
-                Boolean value = Boolean.parseBoolean(args[0]);
-                plugin.getSaveTag().setPause(value);
-                plugin.saveSaveTag();
-                if (value) {
-                    plugin.computeHighscore();
-                }
-            } catch (IllegalArgumentException iae) {
-                throw new CommandWarn("Not a boolean: " + args[0]);
+            final boolean value = CommandArgCompleter.requireBoolean(args[0]);
+            plugin.getSaveTag().setPause(value);
+            plugin.saveSaveTag();
+            if (value) {
+                plugin.computeHighscore();
             }
         }
         sender.sendMessage(plugin.getSaveTag().isPause()
