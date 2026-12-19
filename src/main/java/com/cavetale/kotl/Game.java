@@ -297,17 +297,17 @@ public final class Game {
         }
         event.setCancelled(false);
         event.setDamage(0.0);
-        final int damagerScore = progress.getOrDefault(damager.getUniqueId(), 0);
-        final int targetScore = progress.getOrDefault(target.getUniqueId(), 0);
-        // if (damagerScore > targetScore + 20) {
-        //     event.setCancelled(true);
-        //     return;
-        // }
         final long slapCooldown = slapCooldowns.getOrDefault(target.getUniqueId(), 0L);
         final long now = System.currentTimeMillis();
         if (slapCooldown < now) {
             slapCooldowns.put(target.getUniqueId(), now + 1000L);
-            final var velo = new Vector(random.nextDouble() * 2.0 - 1.0, random.nextDouble() * 1.0, random.nextDouble() * 2.0 - 1.0);
+            // Mostly where the attacker is facing, with some randomness
+            final double yaw = Math.toRadians(damager.getLocation().getYaw());
+            final Vector velo = new Vector(
+                -Math.sin(yaw) * 0.75 + random.nextDouble() - 0.5,
+                random.nextDouble(),
+                Math.cos(yaw) * 0.75 + random.nextDouble() - 0.5
+            );
             target.setVelocity(velo);
             target.getWorld().playSound(target.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.MASTER, 1f, 1.45f);
             target.getWorld().spawnParticle(Particle.WHITE_SMOKE, target.getLocation(), 16, 0.2, 0.2, 0.2, 0.0);
