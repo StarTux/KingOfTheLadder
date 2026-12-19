@@ -126,7 +126,7 @@ public final class KOTLAdminCommand extends AbstractCommand<KOTLPlugin> {
                                               space(),
                                               text("" + game.getState(), YELLOW),
                                               space(),
-                                              text(game.getWorld().getPlayers() + "player", GRAY)));
+                                              text(game.getWorld().getPlayers().size() + " players", GRAY)));
         }
         sender.sendMessage(text("" + games().getWorldGameMap().size() + " games in total", YELLOW));
     }
