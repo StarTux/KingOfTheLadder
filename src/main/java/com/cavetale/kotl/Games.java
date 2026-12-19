@@ -53,7 +53,7 @@ public final class Games {
                 }
             }
         }
-        for (Game game : worldGameMap.values()) {
+        for (Game game : List.copyOf(worldGameMap.values())) {
             game.tick();
         }
     }
