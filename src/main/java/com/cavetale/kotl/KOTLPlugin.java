@@ -92,6 +92,7 @@ public final class KOTLPlugin extends JavaPlugin {
     }
 
     protected void saveSaveTag() {
+        if (saveTag == null) return;
         getDataFolder().mkdirs();
         Json.save(new File(getDataFolder(), "game.json"), saveTag);
     }
