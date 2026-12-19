@@ -17,6 +17,7 @@ import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import com.winthier.creative.BuildWorld;
 import com.winthier.creative.file.Files;
 import com.winthier.creative.review.MapReview;
+import com.winthier.playercache.PlayerCache;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -515,24 +516,40 @@ public final class Game {
         }
     }
 
-    private void win(Player winner, int score) {
-        winners.add(winner.getUniqueId());
-        if (kotlPlugin().getSaveTag().isEvent()) {
-            String cmd = "titles unlockset " + winner.getName() + " " + String.join(" ", WINNER_TITLES);
-            log("Running command: " + cmd);
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+    private void win() {
+        final List<String> names = new ArrayList<>();
+        for (UUID uuid : winners) {
+            names.add(PlayerCache.nameForUuid(uuid));
         }
+        if (kotlPlugin().getSaveTag().isEvent()) {
+            for (String name : names) {
+                String cmd = "titles unlockset " + name + " " + String.join(" ", WINNER_TITLES);
+                log("Running command: " + cmd);
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+            }
+        }
+        final String winnerNames = String.join(" & ", names);
+        final String winText = (names.size() == 1 ? "wins" : "win") + " King of the Ladder!";
         for (Player player : world.getPlayers()) {
             if (!isInsideGameArea(player.getLocation())) continue;
-            player.showTitle(title(text(winner.getName(), YELLOW2),
-                                   text("Wins King of the Ladder!", YELLOW2),
+            player.showTitle(title(text(winnerNames, YELLOW2),
+                                   text(winText, YELLOW2),
                                    times(Duration.ZERO, Duration.ofSeconds(1), Duration.ofSeconds(3))));
             player.sendMessage(join(noSeparators(),
                                     newline(),
-                                    text(winner.getName() + " wins King of the Ladder!", YELLOW2),
+                                    text(winnerNames + " " + winText, YELLOW2),
                                     newline()));
             player.playSound(player.getEyeLocation(), Sound.ENTITY_WITHER_DEATH, SoundCategory.MASTER, 0.5f, 1.0f);
         }
+        for (UUID uuid : winners) {
+            final Player winner = Bukkit.getPlayer(uuid);
+            if (winner != null && winner.getWorld().equals(world)) {
+                spawnWinnerFirework(winner);
+            }
+        }
+    }
+
+    private void spawnWinnerFirework(Player winner) {
         Firework firework = world.spawn(winner.getLocation().add(0, 3.0, 0.0), Firework.class, (fw) -> {
                 FireworkMeta meta = fw.getFireworkMeta();
                 for (int i = 0; i <= 5; i += 1) {
@@ -595,7 +612,6 @@ public final class Game {
         }
         timeLeft -= 1;
         if (timeLeft <= 0) {
-            Player winner = null;
             int max = 0;
             for (Map.Entry<UUID, Integer> entry : progress.entrySet()) {
                 UUID uuid = entry.getKey();
@@ -604,15 +620,13 @@ public final class Game {
                     kotlPlugin().getSaveTag().addScore(uuid, score / 20);
                     Money.get().give(uuid, score * 15, kotlPlugin(), "King of the Ladder", r -> { });
                 }
-                Player player = Bukkit.getPlayer(uuid);
-                if (player == null) continue;
-                if (score > max) {
-                    winner = player;
-                    max = score;
-                }
+                max = Math.max(max, score);
+            }
+            for (Map.Entry<UUID, Integer> entry : progress.entrySet()) {
+                if (max > 0 && entry.getValue() == max) winners.add(entry.getKey());
             }
             if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().computeHighscore();
-            if (winner != null) win(winner, max);
+            if (!winners.isEmpty()) win();
             setupState(GameState.END);
             if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().saveSaveTag();
         }
