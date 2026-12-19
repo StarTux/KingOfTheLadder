@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import lombok.Getter;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import static com.cavetale.kotl.KOTLPlugin.kotlPlugin;
 
@@ -65,6 +66,26 @@ public final class Games {
         }
         callback.accept(game);
         return true;
+    }
+
+    /**
+     * Find the location where a joining player should spawn.  Prefer
+     * the game in their previous world, then any running game, then
+     * the lobby.
+     */
+    public Location getJoinLocation(World world) {
+        final Game currentGame = worldGameMap.get(world.getName());
+        if (currentGame != null) return currentGame.randomSpawnLocation();
+        for (Game game : worldGameMap.values()) {
+            switch (game.getState()) {
+            case INIT:
+            case LOAD:
+                continue;
+            default:
+                return game.randomSpawnLocation();
+            }
+        }
+        return kotlPlugin().getLobbyWorld().getSpawnLocation();
     }
 
     public void startGame(BuildWorld buildWorld, Consumer<Game> callback) {

@@ -4,7 +4,12 @@ import com.cavetale.core.event.block.PlayerBlockAbilityQuery;
 import com.cavetale.core.event.hud.PlayerHudEvent;
 import com.cavetale.core.event.player.PlayerTPAEvent;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
+import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -18,7 +23,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.spigotmc.event.player.PlayerSpawnLocationEvent;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import static com.cavetale.kotl.Games.games;
 import static com.cavetale.kotl.KOTLPlugin.kotlPlugin;
 
@@ -86,22 +91,23 @@ public final class GameListener implements Listener {
         games().apply(event.getEntity().getWorld(), game -> game.onEntityCombustByEntity(event));
     }
 
+    /**
+     * This event is called off the main thread, so we look up the
+     * location on the main thread and wait for it.
+     */
     @EventHandler
-    private void onPlayerSpawnLocation(PlayerSpawnLocationEvent event) {
-        if (games().apply(event.getPlayer().getWorld(), game -> game.onPlayerSpawnLocation(event))) {
-            return;
+    private void onAsyncPlayerSpawnLocation(AsyncPlayerSpawnLocationEvent event) {
+        final World world = event.getSpawnLocation().getWorld();
+        try {
+            final Location location = Bukkit.getScheduler().callSyncMethod(kotlPlugin(), () -> games().getJoinLocation(world)).get();
+            event.setSpawnLocation(location);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (CancellationException | IllegalPluginAccessException e) {
+            // The plugin was disabled while the player was joining.
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Could not resolve spawn location", e.getCause());
         }
-        for (Game game : games().getWorldGameMap().values()) {
-            switch (game.getState()) {
-            case INIT:
-            case LOAD:
-                continue;
-            default:
-                event.setSpawnLocation(game.randomSpawnLocation());
-                return;
-            }
-        }
-        event.setSpawnLocation(kotlPlugin().getLobbyWorld().getSpawnLocation());
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)

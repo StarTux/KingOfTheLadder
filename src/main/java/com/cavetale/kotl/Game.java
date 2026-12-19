@@ -60,7 +60,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.Vector;
-import org.spigotmc.event.player.PlayerSpawnLocationEvent;
 import static com.cavetale.core.font.Unicode.subscript;
 import static com.cavetale.kotl.Games.games;
 import static com.cavetale.kotl.KOTLPlugin.TITLE;
@@ -338,10 +337,6 @@ public final class Game {
 
     protected void onEntityCombustByEntity(EntityCombustByEntityEvent event) {
         event.setCancelled(true);
-    }
-
-    protected void onPlayerSpawnLocation(PlayerSpawnLocationEvent event) {
-        event.setSpawnLocation(randomSpawnLocation());
     }
 
     protected void onPlayerRespawn(PlayerRespawnEvent event) {
