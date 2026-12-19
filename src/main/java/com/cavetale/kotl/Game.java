@@ -314,6 +314,8 @@ public final class Game {
     }
 
     protected void onProjectileLaunch(ProjectileLaunchEvent event) {
+        // The winner firework has no shooter
+        if (event.getEntity() instanceof Firework firework && firework.getShooter() == null) return;
         event.setCancelled(true);
     }
 
