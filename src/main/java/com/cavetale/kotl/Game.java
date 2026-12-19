@@ -84,6 +84,7 @@ public final class Game {
     public static final int COUNTDOWN_TIME = 10; // seconds
     private int gameTime = 60 * 10; // seconds
     private static final int END_TIME = 60; // seconds
+    private static final int ABANDON_TIME = 30; // seconds
     // Constructor
     private final BuildWorld buildWorld;
     private final World world;
@@ -94,6 +95,7 @@ public final class Game {
     private Map<UUID, Long> slapCooldowns = new HashMap<>();
     private Set<UUID> playerSet = new HashSet<>();
     private int timeLeft;
+    private int emptyTicks;
     // Setup
     private final List<Cuboid> gameAreas = new ArrayList<>();
     private final List<Cuboid> goalAreas = new ArrayList<>();
@@ -570,6 +572,15 @@ public final class Game {
      * Called by Games:tick.
      */
     protected void tick() {
+        if (state == GameState.LOAD) return;
+        emptyTicks = world.getPlayers().isEmpty() ? emptyTicks + 1 : 0;
+        if (emptyTicks > ABANDON_TIME * 20) {
+            log("Match abandoned");
+            if (state == GameState.CLIMB) finishClimb();
+            MapReview.stop(world);
+            games().stopGame(this);
+            return;
+        }
         switch (state) {
         case COUNTDOWN: tickCountdown(); break;
         case CLIMB: tickClimb(); break;
@@ -611,25 +622,27 @@ public final class Game {
             progress.compute(uuid, (u, i) -> (i != null ? i : 0) + 1);
         }
         timeLeft -= 1;
-        if (timeLeft <= 0) {
-            int max = 0;
-            for (Map.Entry<UUID, Integer> entry : progress.entrySet()) {
-                UUID uuid = entry.getKey();
-                int score = entry.getValue();
-                if (kotlPlugin().getSaveTag().isEvent()) {
-                    kotlPlugin().getSaveTag().addScore(uuid, score / 20);
-                    Money.get().give(uuid, score * 15, kotlPlugin(), "King of the Ladder", r -> { });
-                }
-                max = Math.max(max, score);
+        if (timeLeft <= 0) finishClimb();
+    }
+
+    private void finishClimb() {
+        int max = 0;
+        for (Map.Entry<UUID, Integer> entry : progress.entrySet()) {
+            UUID uuid = entry.getKey();
+            int score = entry.getValue();
+            if (kotlPlugin().getSaveTag().isEvent()) {
+                kotlPlugin().getSaveTag().addScore(uuid, score / 20);
+                Money.get().give(uuid, score * 15, kotlPlugin(), "King of the Ladder", r -> { });
             }
-            for (Map.Entry<UUID, Integer> entry : progress.entrySet()) {
-                if (max > 0 && entry.getValue() == max) winners.add(entry.getKey());
-            }
-            if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().computeHighscore();
-            if (!winners.isEmpty()) win();
-            setupState(GameState.END);
-            if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().saveSaveTag();
+            max = Math.max(max, score);
         }
+        for (Map.Entry<UUID, Integer> entry : progress.entrySet()) {
+            if (max > 0 && entry.getValue() == max) winners.add(entry.getKey());
+        }
+        if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().computeHighscore();
+        if (!winners.isEmpty()) win();
+        setupState(GameState.END);
+        if (kotlPlugin().getSaveTag().isEvent()) kotlPlugin().saveSaveTag();
     }
 
     private void tickEnd() {
