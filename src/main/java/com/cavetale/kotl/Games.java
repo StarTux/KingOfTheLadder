@@ -78,7 +78,12 @@ public final class Games {
 
     public Game startGame(BuildWorld buildWorld, World world) {
         final Game game = new Game(buildWorld, world);
-        game.start();
+        try {
+            game.start();
+        } catch (RuntimeException e) {
+            game.stop();
+            throw e;
+        }
         worldGameMap.put(world.getName(), game);
         return game;
     }
