@@ -12,12 +12,12 @@ import com.cavetale.core.struct.Cuboid;
 import com.cavetale.core.struct.Vec2i;
 import com.cavetale.core.struct.Vec3i;
 import com.cavetale.mytems.Mytems;
-import com.cavetale.mytems.MytemsTag;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import com.winthier.creative.BuildWorld;
 import com.winthier.creative.file.Files;
 import com.winthier.creative.review.MapReview;
 import com.winthier.playercache.PlayerCache;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 import lombok.Data;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Color;
@@ -50,13 +51,13 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.Vector;
@@ -95,6 +96,8 @@ public final class Game {
     private Set<UUID> playerSet = new HashSet<>();
     private int timeLeft;
     private int emptyTicks;
+    private boolean stopped;
+    private final Throne throne = new Throne(this);
     // Setup
     private final List<Cuboid> gameAreas = new ArrayList<>();
     private final List<Cuboid> goalAreas = new ArrayList<>();
@@ -148,6 +151,7 @@ public final class Game {
         chunkLock = chunksToLoad.size() + 1;
         for (Vec2i it : chunksToLoad) {
             world.getChunkAtAsync(it.x, it.z, (Consumer<Chunk>) chunk -> {
+                    if (stopped) return;
                     chunk.addPluginChunkTicket(kotlPlugin());
                     reduceChunkLock();
                 });
@@ -173,6 +177,8 @@ public final class Game {
      * Called by Games#stopGame.
      */
     protected void stop() {
+        stopped = true;
+        throne.clear();
         for (Player player : world.getPlayers()) {
             player.eject();
             player.teleport(kotlPlugin().getLobbyWorld().getSpawnLocation());
@@ -211,7 +217,7 @@ public final class Game {
         kotlPlugin().getLogger().info("[" + world.getName() + "] " + msg);
     }
 
-    private static boolean isSpectating(Player player) {
+    protected static boolean isSpectating(Player player) {
         return player.getGameMode() == GameMode.SPECTATOR || player.getGameMode() == GameMode.CREATIVE;
     }
 
@@ -220,11 +226,7 @@ public final class Game {
         Player player = event.getPlayer();
         if (isSpectating(player)) return;
         if (!isInsideGameArea(player.getLocation())) return;
-        Location loc = player.getLocation();
-        if (loc.getBlockY() > spawnHeight + 1 && playerCarriesItem(player)) {
-            spawnPlayer(player);
-            player.sendMessage(text("You cannot wear or hold any items in KOTL!", RED, ITALIC));
-        } else if (player.isGliding()) {
+        if (player.isGliding()) {
             player.setGliding(false);
             spawnPlayer(player);
             player.sendMessage(text("You cannot fly in KOTL!", RED, ITALIC));
@@ -286,17 +288,13 @@ public final class Game {
             event.setCancelled(true);
             return;
         }
-        final ItemStack hand = damager.getInventory().getItemInMainHand();
-        if (hand != null && !hand.getType().isAir()) {
-            event.setCancelled(true);
-            return;
-        }
         if (damager.getLocation().getBlockY() < spawnHeight + 2) {
             event.setCancelled(true);
             return;
         }
         event.setCancelled(false);
         event.setDamage(0.0);
+        throne.onSlap(target, damager);
         final long slapCooldown = slapCooldowns.getOrDefault(target.getUniqueId(), 0L);
         final long now = System.currentTimeMillis();
         if (slapCooldown < now) {
@@ -308,11 +306,34 @@ public final class Game {
                 random.nextDouble(),
                 Math.cos(yaw) * 0.75 + random.nextDouble() - 0.5
             );
-            target.setVelocity(velo);
+            target.setVelocity(velo.multiply(throne.getSlapForce(target)));
             target.getWorld().playSound(target.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, SoundCategory.MASTER, 1f, 1.45f);
             target.getWorld().spawnParticle(Particle.WHITE_SMOKE, target.getLocation(), 16, 0.2, 0.2, 0.2, 0.0);
             log(damager.getName() + " hit " + target.getName() + " HARD");
         }
+    }
+
+    /**
+     * Vanilla knockback comes on top of the slap, so the crown must
+     * soften it as well.
+     */
+    protected void onEntityKnockback(EntityKnockbackEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !throne.isKing(player)) return;
+        event.setKnockback(event.getKnockback().multiply(throne.getSlapForce(player)));
+    }
+
+    protected void onPlayerJoin(Player player) {
+        setupPlayer(player);
+    }
+
+    protected void onPlayerQuit(Player player) {
+        if (throne.isKing(player)) throne.dethrone();
+    }
+
+    protected void onPlayerDeath(PlayerDeathEvent event) {
+        if (!throne.isKing(event.getPlayer())) return;
+        event.getDrops().removeIf(Mytems.GOLDEN_CROWN::isItem);
+        throne.dethrone();
     }
 
     protected void onPlayerLaunchProjectile(PlayerLaunchProjectileEvent event) {
@@ -351,13 +372,7 @@ public final class Game {
         int seconds = timeLeft / 20;
         int minutes = seconds / 60;
         lines.add(textOfChildren(text("    "), TITLE, text("    ")));
-        if (state == GameState.CLIMB && isInsideGoalArea(player.getLocation())) {
-            if (timeLeft % 10 < 5) {
-                lines.add(text("Stay in the goal!", YELLOW2, BOLD));
-            } else {
-                lines.add(text("Stay in the goal!", GOLD, BOLD));
-            }
-        }
+        if (state == GameState.CLIMB) addThroneLines(player, lines);
         lines.add(join(noSeparators(),
                        text(subscript("time left "), GRAY),
                        text(String.format("%02dm %02ds", minutes, seconds % 60), YELLOW2)));
@@ -379,9 +394,52 @@ public final class Game {
             }
         }
         event.sidebar(PlayerHudPriority.HIGHEST, lines);
-        event.bossbar(PlayerHudPriority.HIGHEST, textOfChildren(TITLE, text(": ", GRAY), text(playerScore, YELLOW2)),
-                      BossBar.Color.GREEN, BossBar.Overlay.PROGRESS,
-                      (float) timeLeft / (float) (gameTime * 20));
+        bossbar(event, playerScore);
+    }
+
+    private void addThroneLines(Player player, List<Component> lines) {
+        final Player king = throne.getKing() != null ? Bukkit.getPlayer(throne.getKing()) : null;
+        if (king != null) {
+            lines.add(
+                textOfChildren(
+                    Mytems.GOLD_VOTE_TROPHY,
+                    king.displayName(),
+                    text(" " + throne.getReignTicks() / 20 + "s", GRAY)
+                )
+            );
+        } else {
+            lines.add(text("The throne is empty", GRAY, ITALIC));
+        }
+        final TextColor flash = timeLeft % 10 < 5 ? YELLOW2 : GOLD;
+        if (throne.isKing(player) && throne.isKingAway()) {
+            lines.add(text("Return to the goal!", flash, BOLD));
+        } else if (throne.isContested()) {
+            lines.add(text("CONTESTED!", timeLeft % 10 < 5 ? RED : GOLD, BOLD));
+        } else if (!isSpectating(player) && isInsideGoalArea(player.getLocation())) {
+            lines.add(text("Stay in the goal!", flash, BOLD));
+        }
+    }
+
+    private void bossbar(PlayerHudEvent event, int playerScore) {
+        final float timeProgress = Math.clamp((float) timeLeft / (float) (gameTime * 20), 0f, 1f);
+        final Player claimant = throne.getClaimant() != null ? Bukkit.getPlayer(throne.getClaimant()) : null;
+        final Player king = throne.getKing() != null ? Bukkit.getPlayer(throne.getKing()) : null;
+        final Component title;
+        BossBar.Color color = BossBar.Color.GREEN;
+        float barProgress = timeProgress;
+        if (throne.isContested()) {
+            title = text("The throne is contested!", RED);
+            color = BossBar.Color.RED;
+        } else if (claimant != null) {
+            title = textOfChildren(claimant.displayName(), text(" is claiming the throne", YELLOW2));
+            color = BossBar.Color.YELLOW;
+            barProgress = Math.clamp((float) throne.getClaimTicks() / (float) Throne.CLAIM_TICKS, 0f, 1f);
+        } else if (king != null) {
+            title = textOfChildren(Mytems.GOLD_VOTE_TROPHY, king.displayName(), text(" is King", YELLOW2));
+        } else {
+            title = textOfChildren(TITLE, text(": ", GRAY), text(playerScore, YELLOW2));
+        }
+        event.bossbar(PlayerHudPriority.HIGHEST, title, color, BossBar.Overlay.PROGRESS, barProgress);
     }
 
     protected void onPlayerRiptide(PlayerRiptideEvent event) {
@@ -421,10 +479,17 @@ public final class Game {
         if (!player.teleport(location)) {
             return false;
         }
+        setupPlayer(player);
+        return true;
+    }
+
+    private void setupPlayer(Player player) {
+        if (throne.isKing(player)) throne.dethrone();
+        player.setGlowing(false);
         player.setGameMode(GameMode.ADVENTURE);
         player.setFlying(false);
         player.setAllowFlight(false);
-        player.setHealth(20.0);
+        if (!player.isDead()) player.setHealth(20.0);
         player.setFoodLevel(20);
         player.setSaturation(20f);
         player.setFallDistance(0);
@@ -434,28 +499,10 @@ public final class Game {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "ml add " + player.getName());
             kotlPlugin().getSaveTag().getScore().computeIfAbsent(player.getUniqueId(), u -> 0);
         }
-        return true;
     }
 
-    public boolean playerCarriesItem(Player player) {
-        for (ItemStack item: new ItemStack[] {
-                player.getInventory().getItemInMainHand(),
-                player.getInventory().getItemInOffHand(),
-                player.getInventory().getHelmet(),
-                player.getInventory().getChestplate(),
-                player.getInventory().getLeggings(),
-                player.getInventory().getBoots()
-            }) {
-            if (item != null && !item.getType().isAir()) {
-                Mytems mytems = Mytems.forItem(item);
-                if (mytems != null && (MytemsTag.WARDROBE.isTagged(mytems) || MytemsTag.WARDROBE_HAT.isTagged(mytems))) {
-                    // Temporary workaround (WITCH_HAT is not in WARDROBE)
-                    continue;
-                }
-                return true;
-            }
-        }
-        return false;
+    protected void addPoints(Player player, int points) {
+        progress.merge(player.getUniqueId(), points * 20, Integer::sum);
     }
 
     public void setupState(GameState newState) {
@@ -616,11 +663,13 @@ public final class Game {
             UUID uuid = goalPlayers.get(0).getUniqueId();
             progress.compute(uuid, (u, i) -> (i != null ? i : 0) + 1);
         }
+        throne.tick(goalPlayers);
         timeLeft -= 1;
         if (timeLeft <= 0) finishClimb();
     }
 
     private void finishClimb() {
+        throne.clear();
         int max = 0;
         for (Map.Entry<UUID, Integer> entry : progress.entrySet()) {
             UUID uuid = entry.getKey();

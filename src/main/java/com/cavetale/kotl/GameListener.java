@@ -4,6 +4,7 @@ import com.cavetale.core.event.block.PlayerBlockAbilityQuery;
 import com.cavetale.core.event.hud.PlayerHudEvent;
 import com.cavetale.core.event.player.PlayerTPAEvent;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
@@ -17,9 +18,12 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -64,6 +68,26 @@ public final class GameListener implements Listener {
     @EventHandler(ignoreCancelled = false, priority = EventPriority.HIGHEST)
     private void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
         games().apply(event.getEntity().getWorld(), game -> game.onEntityDamageByEntity(event));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    private void onEntityKnockback(EntityKnockbackEvent event) {
+        games().apply(event.getEntity().getWorld(), game -> game.onEntityKnockback(event));
+    }
+
+    @EventHandler
+    private void onPlayerJoin(PlayerJoinEvent event) {
+        games().apply(event.getPlayer().getWorld(), game -> game.onPlayerJoin(event.getPlayer()));
+    }
+
+    @EventHandler
+    private void onPlayerQuit(PlayerQuitEvent event) {
+        games().apply(event.getPlayer().getWorld(), game -> game.onPlayerQuit(event.getPlayer()));
+    }
+
+    @EventHandler
+    private void onPlayerDeath(PlayerDeathEvent event) {
+        games().apply(event.getPlayer().getWorld(), game -> game.onPlayerDeath(event));
     }
 
     @EventHandler(priority = EventPriority.LOW)
