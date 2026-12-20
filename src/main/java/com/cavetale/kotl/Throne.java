@@ -139,7 +139,7 @@ public final class Throne {
                     times(Duration.ZERO, Duration.ofMillis(1500), Duration.ZERO)
                 )
             );
-            other.playSound(other.getEyeLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.MASTER, 0.5f, 1.5f);
+            other.playSound(other.getEyeLocation(), Sound.ITEM_GOAT_HORN_SOUND_0, SoundCategory.MASTER, 0.5f, 1.125f);
         }
     }
 
