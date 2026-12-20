@@ -32,7 +32,7 @@ public final class Throne {
     // Out of the goal until dethroned
     public static final int AWAY_TICKS = 3 * 20;
     // The crown softens slaps and wears off over time
-    public static final double MIN_SLAP_FORCE = 0.3;
+    public static final double MIN_SLAP_FORCE = 0.2;
     public static final int PROTECTION_TICKS = 30 * 20;
     // The last slap must be this recent when the king leaves the goal
     public static final int SLAP_CREDIT_TICKS = 5 * 20;
