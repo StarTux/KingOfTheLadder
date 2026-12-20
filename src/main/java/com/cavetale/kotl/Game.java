@@ -82,7 +82,7 @@ import static net.kyori.adventure.title.Title.title;
 public final class Game {
     public static final String AREAS_FILE_NAME = "KingOfTheLadder";
     public static final int COUNTDOWN_TIME = 10; // seconds
-    private int gameTime = 60 * 10; // seconds
+    private int gameTime = 60 * 7; // seconds
     private static final int END_TIME = 60; // seconds
     private static final int ABANDON_TIME = 30; // seconds
     // Constructor
