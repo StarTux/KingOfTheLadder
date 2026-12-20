@@ -81,8 +81,9 @@ import static net.kyori.adventure.title.Title.title;
 @Data
 public final class Game {
     public static final String AREAS_FILE_NAME = "KingOfTheLadder";
+    public static final int GAME_TIME = 60 * 5;
     public static final int COUNTDOWN_TIME = 10; // seconds
-    private int gameTime = 60 * 7; // seconds
+    private int gameTime; // seconds
     private static final int END_TIME = 60; // seconds
     private static final int ABANDON_TIME = 30; // seconds
     // Constructor
@@ -131,9 +132,7 @@ public final class Game {
         if (state != GameState.INIT) {
             throw new IllegalStateException("State = " + state);
         }
-        gameTime = kotlPlugin().getSaveTag().isEvent()
-            ? 60 * 10 // seconds
-            : 60 * 5;
+        gameTime = GAME_TIME;
         setupState(GameState.LOAD);
         loadAreas();
         final Set<Vec2i> chunksToLoad = new HashSet<>();
